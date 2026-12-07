@@ -1,5 +1,9 @@
 import ast
 import operator
+from pathlib import Path
+
+WORKSPACE = Path(__file__).parent / "workspace"
+MAX_CHARS = 5000
 
 ALLOWED_OPERATORS = {
     ast.Add: operator.add,
@@ -35,3 +39,24 @@ def calculator(expression: str) -> str:
         return "Error: division by zero"
     except (ValueError, SyntaxError) as e:
         return f"Error: {e}"
+
+
+def read_file(filename: str) -> str:
+    """Read a text file from the workspace folder."""
+    try:
+        workspace = WORKSPACE.resolve()
+        target = (workspace / filename).resolve()
+
+        if not target.is_relative_to(workspace):
+            return "Error: access denied. Only files inside the workspace folder can be read."
+        if not target.is_file():
+            return f"Error: file not found: {filename}"
+
+        text = target.read_text(encoding="utf-8")
+        if len(text) > MAX_CHARS:
+            return text[:MAX_CHARS] + f"\n\n[Truncated: showing first {MAX_CHARS} characters]"
+        return text
+    except UnicodeDecodeError:
+        return "Error: this file is not a text file."
+    except OSError as e:
+        return f"Error: could not read file ({e})"
