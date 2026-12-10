@@ -1,5 +1,5 @@
 import pytest
-from tools import calculator, read_file
+from tools import calculator, read_file, fetch_page
 
 def test_rejects_code_injection():
     result = calculator("__import__('os').getcwd()")
@@ -42,3 +42,24 @@ def test_blocks_path_traversal():
 def test_blocks_absolute_path():
     result = read_file("C:/Windows/win.ini")
     assert result.startswith("Error: access denied")
+
+
+def test_rejects_non_http_url():
+    assert fetch_page("ftp://example.com").startswith("Error")
+
+
+def test_rejects_file_url():
+    assert fetch_page("file://C:/Windows/win.ini").startswith("Error")
+
+
+def test_rejects_localhost():
+    assert fetch_page("http://localhost").startswith("Error")
+
+
+def test_rejects_private_ip():
+    assert fetch_page("http://192.168.1.1").startswith("Error")
+
+
+def test_fetches_real_page():
+    result = fetch_page("https://example.com")
+    assert "Example Domain" in result
