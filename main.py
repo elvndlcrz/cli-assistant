@@ -71,7 +71,7 @@ Rules:
 Format: Use Markdown. Use code blocks for code and bullet points for lists."""
 
 
-def stream_step(contents, retries=3):
+def stream_step(contents: list, retries: int = 3) -> tuple[str, list, object]:
     """Stream one model step. Returns (text, parts, last_chunk)."""
     for attempt in range(retries):
         text, parts, last_chunk = "", [], None
@@ -105,8 +105,14 @@ def stream_step(contents, retries=3):
     raise RuntimeError("Gemini is still unavailable. Try again later.")
 
 
-def run_turn(messages):
-    """Run the agent loop for one user message. Returns (final_text, tokens_used)."""
+def run_turn(messages: list) -> tuple[str, int]:
+    """Run the agent loop for one user message.
+
+    Calls the model, runs any requested tools, and repeats until the model
+    gives a final answer or MAX_STEPS is reached.
+
+    Returns the final reply text and the number of tokens used."""
+
     tokens_used = 0
     for step in range(MAX_STEPS):
         text, parts, last_chunk = stream_step(messages)
@@ -137,41 +143,51 @@ def run_turn(messages):
                 )
             )
         messages.append(types.Content(role="user", parts=result_parts))
+    step_word = "step" if MAX_STEPS == 1 else "steps"
+    raise RuntimeError(f"Stopped after {MAX_STEPS} {step_word} without a final answer.")
 
-    raise RuntimeError(f"Stopped after {MAX_STEPS} steps without a final answer.")
 
 
-messages = []
-turn = 0
-total_tokens = 0
+def main() -> None:
+    """Run the interactive chat loop."""
+    messages = []
+    turn = 0
+    total_tokens = 0
 
-while True:
-    user_input = console.input("[bold green]You:[/bold green] ").strip()
+    while True:
+        user_input = console.input("[bold green]You:[/bold green] ").strip()
 
-    if not user_input:
-        continue
+        if not user_input:
+            continue
 
-    if user_input.lower() in {"quit", "exit"}:
-        break
-    elif user_input.lower() == "/reset":
-        turn = 0
-        messages = []
-        print("Conversation cleared.")
-        continue
-    elif user_input.lower() == "/cost":
-        print(f"Total tokens used so far: {total_tokens}")
-        continue
+        if user_input.lower() in {"quit", "exit"}:
+            break
+        elif user_input.lower() == "/reset":
+            turn = 0
+            messages = []
+            print("Conversation cleared.")
+            continue
+        elif user_input.lower() == "/cost":
+            print(f"Total tokens used so far: {total_tokens}")
+            continue
 
-    turn_start = len(messages)
-    messages.append({"role": "user", "parts": [{"text": user_input}]})
-    console.print(f"[bold cyan][Turn {turn + 1}] Gemini:[/bold cyan]")
+        turn_start = len(messages)
+        messages.append({"role": "user", "parts": [{"text": user_input}]})
+        console.print(f"[bold cyan][Turn {turn + 1}] Gemini:[/bold cyan]")
+        try:
+            reply, used = run_turn(messages)
+        except RuntimeError as e:
+            console.print(f"[yellow]({e})[/yellow]")
+            del messages[turn_start:]
+            continue
+
+        turn += 1
+        total_tokens += used
+        console.print(f"[dim](tokens this turn: {used})[/dim]")
+
+
+if __name__ == "__main__":
     try:
-        reply, used = run_turn(messages)
-    except RuntimeError as e:
-        console.print(f"[yellow]({e})[/yellow]")
-        del messages[turn_start:]
-        continue
-
-    turn += 1
-    total_tokens += used
-    console.print(f"[dim](tokens this turn: {used})[/dim]")
+        main()
+    except KeyboardInterrupt:
+        console.print("\n[dim]Goodbye![/dim]")

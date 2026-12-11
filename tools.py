@@ -23,7 +23,12 @@ ALLOWED_OPERATORS = {
 }
 
 
-def _evaluate(node):
+def _evaluate(node: ast.AST) -> float:
+    """Recursively calculate an AST node, allowing only numbers and safe math operators.
+
+    Raises ValueError for anything else (names, function calls, imports),
+    which blocks code injection.
+    """
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in ALLOWED_OPERATORS:
